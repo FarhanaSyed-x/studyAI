@@ -1,3 +1,4 @@
+//created sample data of student
 const student = {
     id: 1,
     name: "John Doe",
@@ -5,6 +6,8 @@ const student = {
     enrolledSubjects: ["javascript", "React", "Node.js"],
     created: "2026-01-01"
 }
+
+//created sample array of tasks
 const tasks = [
     {
         id: 1,
@@ -32,9 +35,13 @@ const tasks = [
     }
 
 ]
+
+// Function to filter tasks based on a given status
 function getTasksByStatus(tasks, status) {
     return tasks.filter(task => task.status === status);
 }
+
+// Function to get a summary of a student's task status
 function getStudentSummary(student, tasks) {
     const completedTasks = getTasksByStatus(tasks, "completed");
     const inProgressTasks = getTasksByStatus(tasks, "in progress");
@@ -48,10 +55,12 @@ function getStudentSummary(student, tasks) {
     Pending: ${pendingTasks.length}`;
 }
 
+//Bonus Challenge: Function to get overdue tasks
 function getOverdueTasks(tasks) {
     const currentDate = new Date();
     return tasks.filter(task => new Date(task.dueDate) < currentDate && task.status !== "completed");
 }
 
+//printing the student summary and overdue tasks
 console.log(getStudentSummary(student, tasks));
 console.log(getOverdueTasks(tasks));
