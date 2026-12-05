@@ -62,5 +62,10 @@ function getOverdueTasks(tasks) {
 }
 
 //printing the student summary and overdue tasks
-console.log(getStudentSummary(student, tasks));
-console.log(getOverdueTasks(tasks));
+// console.log(getStudentSummary(student, tasks));
+// console.log(getOverdueTasks(tasks));
+
+module.exports = {
+    student,
+    tasks
+};
