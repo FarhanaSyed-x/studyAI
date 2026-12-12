@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyAI Task Manager</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 30px auto;
+        }
+
+        input {
+            padding: 8px;
+            margin: 5px;
+        }
+
+        button {
+            padding: 8px;
+            margin-left: 5px;
+            cursor: pointer;
+        }
+
+        li {
+            margin: 10px 0;
+        }
+
+        #error {
+            color: red;
+        }
+
+        #loading {
+            color: blue;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>StudyAI Task Manager</h1>
+
+    <form id="taskForm">
+        <input
+            type="text"
+            id="taskInput"
+            placeholder="Enter a task"
+            required
+        >
+
+        <button type="submit">
+            Add Task
+        </button>
+    </form>
+
+    <input
+        type="text"
+        id="searchInput"
+        placeholder="Search tasks..."
+    >
+
+    <p id="loading"></p>
+    <p id="error"></p>
+
+    <ul id="taskList"></ul>
+
+    <script>
+
+        const tasks = [
+            {
+                id: 1,
+                title: "Learn JavaScript",
+                completed: false
+            },
+            {
+                id: 2,
+                title: "Learn React",
+                completed: true
+            }
+        ];
+
+        const taskForm =
+            document.getElementById("taskForm");
+
+        const taskInput =
+            document.getElementById("taskInput");
+
+        const taskList =
+            document.getElementById("taskList");
+
+        const loading =
+            document.getElementById("loading");
+
+        const error =
+            document.getElementById("error");
+
+        const searchInput =
+            document.getElementById("searchInput");
+
+        const renderTasks = (
+            tasksToRender = tasks
+        ) => {
+            try {
+
+                loading.textContent =
+                    "Loading...";
+
+                taskList.innerHTML =
+                    tasksToRender
+                        .map(task => `
+                            <li data-id="${task.id}">
+                                <span
+                                    style="
+                                        text-decoration:
+                                        ${
+                                            task.completed
+                                            ? "line-through"
+                                            : "none"
+                                        };
+                                    "
+                                >
+                                    ${task.title}
+                                </span>
+
+                                <button
+                                    class="toggle-btn"
+                                >
+                                    Toggle
+                                </button>
+
+                                <button
+                                    class="delete-btn"
+                                >
+                                    Delete
+                                </button>
+                            </li>
+                        `)
+                        .join("");
+
+                loading.textContent = "";
+                error.textContent = "";
+
+            } catch (err) {
+
+                loading.textContent = "";
+
+                error.textContent =
+                    "Something went wrong.";
+
+            }
+        };
+
+        taskForm.addEventListener(
+            "submit",
+            (event) => {
+
+                event.preventDefault();
+
+                const title =
+                    taskInput.value.trim();
+
+                if (!title) {
+                    return;
+                }
+
+                const newTask = {
+                    id: Date.now(),
+                    title,
+                    completed: false
+                };
+
+                tasks.push(newTask);
+
+                renderTasks();
+
+                taskInput.value = "";
+            }
+        );
+
+        taskList.addEventListener(
+            "click",
+            (event) => {
+
+                const taskId = Number(
+                    event.target
+                        .parentElement
+                        ?.dataset
+                        .id
+                );
+
+                if (
+                    event.target.classList.contains(
+                        "toggle-btn"
+                    )
+                ) {
+
+                    const task =
+                        tasks.find(
+                            task =>
+                            task.id === taskId
+                        );
+
+                    if (task) {
+                        task.completed =
+                            !task.completed;
+                    }
+
+                    renderTasks();
+                }
+
+                if (
+                    event.target.classList.contains(
+                        "delete-btn"
+                    )
+                ) {
+
+                    const index =
+                        tasks.findIndex(
+                            task =>
+                            task.id === taskId
+                        );
+
+                    if (index !== -1) {
+                        tasks.splice(
+                            index,
+                            1
+                        );
+                    }
+
+                    renderTasks();
+                }
+
+            }
+        );
+
+        searchInput.addEventListener(
+            "input",
+            () => {
+
+                const searchTerm =
+                    searchInput.value
+                        .toLowerCase();
+
+                const filteredTasks =
+                    tasks.filter(task =>
+                        task.title
+                            .toLowerCase()
+                            .includes(searchTerm)
+                    );
+
+                renderTasks(filteredTasks);
+            }
+        );
+
+        renderTasks();
+
+    </script>
+
+</body>
+</html>
