@@ -1,119 +1,51 @@
-import { useState, useEffect } from "react";
+import {Routes, Route} from "react-router-dom";
 
-import Header from "./components/Header";
-import AddTaskForm from "./components/AddTaskForm";
-import TaskList from "./components/TaskList";
-import SearchBar from "./components/SearchBar";
-import FilterTabs from "./components/FilterTabs";
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Dashboard from "./pages/Dashboard";
+import TaskDetail from "./pages/TaskDetail";
+
+import ProtectedRoute
+from "./components/ProtectedRoute";
 
 function App() {
 
-    const [tasks, setTasks] = useState(() => {
-        const savedTasks =
-            localStorage.getItem("tasks");
-
-        return savedTasks
-            ? JSON.parse(savedTasks)
-            : [
-                  {
-                      id: 1,
-                      title: "Learn React",
-                      subject: "Frontend",
-                      priority: "High",
-                      status: "Pending"
-                  }
-              ];
-    });
-
-    const [searchTerm, setSearchTerm] =
-        useState("");
-
-    const [
-        debouncedSearchTerm,
-        setDebouncedSearchTerm
-    ] = useState("");
-
-    const [
-        activeFilter,
-        setActiveFilter
-    ] = useState("All");
-
-    useEffect(() => {
-        localStorage.setItem(
-            "tasks",
-            JSON.stringify(tasks)
-        );
-    }, [tasks]);
-
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setDebouncedSearchTerm(
-                searchTerm
-            );
-        }, 500);
-
-        return () => clearTimeout(timer);
-
-    }, [searchTerm]);
-
-    const addTask = (newTask) => {
-        setTasks((prevTasks) => [
-            ...prevTasks,
-            newTask
-        ]);
-    };
-
-    const filteredTasks =
-        tasks
-            .filter((task) =>
-                task.title
-                    .toLowerCase()
-                    .includes(
-                        debouncedSearchTerm
-                            .toLowerCase()
-                    )
-            )
-            .filter((task) => {
-                if (
-                    activeFilter === "All"
-                ) {
-                    return true;
-                }
-
-                return (
-                    task.status ===
-                    activeFilter
-                );
-            });
-
     return (
-        <div>
-            <Header />
+        <Routes>
 
-            <AddTaskForm
-                onAddTask={addTask}
+            <Route
+                path="/"
+                element={<Home />}
             />
 
-            <SearchBar
-                searchTerm={searchTerm}
-                setSearchTerm={
-                    setSearchTerm
+            <Route
+                path="/login"
+                element={<Login />}
+            />
+
+            <Route
+                path="/register"
+                element={<Register />}
+            />
+
+            <Route
+                path="/task/:id"
+                element={<TaskDetail />}
+            />
+
+            <Route
+                path="/dashboard"
+                element={
+                    <ProtectedRoute>
+
+                        <Dashboard />
+
+                    </ProtectedRoute>
                 }
             />
 
-            <FilterTabs
-                activeFilter={
-                    activeFilter
-                }
-                setActiveFilter={
-                    setActiveFilter
-                }
-            />
-
-            <TaskList
-                tasks={filteredTasks}
-            />
-        </div>
+        </Routes>
     );
 }
 
