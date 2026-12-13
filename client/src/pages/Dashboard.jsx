@@ -1,16 +1,21 @@
-import { useState } from "react";
+import {
+    getTasks
+} from "../services/taskService";
 
-import { useTasks }
-from "../context/TaskContext";
+import useFetch
+from "../hooks/useFetch";
 
-import AddTaskForm
-from "../components/AddTaskForm";
+import LoadingSpinner
+from "../components/LoadingSpinner";
 
-import SearchBar
-from "../components/SearchBar";
+import ErrorMessage
+from "../components/ErrorMessage";
 
-import FilterTabs
-from "../components/FilterTabs";
+import EmptyState
+from "../components/EmptyState";
+
+import StatsBar
+from "../components/StatsBar";
 
 import TaskList
 from "../components/TaskList";
@@ -18,40 +23,32 @@ from "../components/TaskList";
 function Dashboard() {
 
     const {
-        tasks,
-        addTask,
-        filter,
-        setFilter
-    } = useTasks();
+        data: tasks,
+        loading,
+        error
+    } = useFetch(
+        getTasks
+    );
 
-    const [searchTerm,
-        setSearchTerm] =
-        useState("");
+    if (loading) {
+        return (
+            <LoadingSpinner />
+        );
+    }
 
-    const filteredTasks =
-        tasks
-            .filter((task) =>
-                task.title
-                    .toLowerCase()
-                    .includes(
-                        searchTerm
-                            .toLowerCase()
-                    )
-            )
-            .filter((task) => {
+    if (error) {
+        return (
+            <ErrorMessage
+                message={error}
+            />
+        );
+    }
 
-                if (
-                    filter ===
-                    "All"
-                ) {
-                    return true;
-                }
-
-                return (
-                    task.status ===
-                    filter
-                );
-            });
+    if (!tasks.length) {
+        return (
+            <EmptyState />
+        );
+    }
 
     return (
         <div
@@ -63,34 +60,12 @@ function Dashboard() {
                 Dashboard
             </h1>
 
-            <AddTaskForm
-                onAddTask={
-                    addTask
-                }
-            />
-
-            <SearchBar
-                searchTerm={
-                    searchTerm
-                }
-                setSearchTerm={
-                    setSearchTerm
-                }
-            />
-
-            <FilterTabs
-                activeFilter={
-                    filter
-                }
-                setActiveFilter={
-                    setFilter
-                }
+            <StatsBar
+                tasks={tasks}
             />
 
             <TaskList
-                tasks={
-                    filteredTasks
-                }
+                tasks={tasks}
             />
         </div>
     );

@@ -1,39 +1,45 @@
-function TaskCard({ task }) {
+import React from "react";
+
+function TaskCard({
+    task
+}) {
+
     return (
         <div
             style={{
-                width: "450px",
-                margin: "15px auto",
+                border:
+                    "1px solid gray",
                 padding: "15px",
-                border: "1px solid #444",
-                borderRadius: "10px",
-                textAlign: "left"
+                margin: "10px auto",
+                width: "450px",
+                borderRadius: "8px"
             }}
         >
-            <h2
-                style={{
-                    marginBottom: "15px"
-                }}
-            >
+            <h3>
                 {task.title}
-            </h2>
+            </h3>
 
             <p>
-                <strong>Subject:</strong>{" "}
+                Subject:
+                {" "}
                 {task.subject}
             </p>
 
             <p>
-                <strong>Priority:</strong>{" "}
+                Priority:
+                {" "}
                 {task.priority}
             </p>
 
             <p>
-                <strong>Status:</strong>{" "}
+                Status:
+                {" "}
                 {task.status}
             </p>
         </div>
     );
 }
 
-export default TaskCard;
+export default React.memo(
+    TaskCard
+);
