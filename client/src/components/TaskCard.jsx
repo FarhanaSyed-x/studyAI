@@ -1,18 +1,36 @@
 function TaskCard({ task }) {
     return (
-        <div>
-            <h3>{task.title}</h3>
+        <div
+            style={{
+                width: "450px",
+                margin: "15px auto",
+                padding: "15px",
+                border: "1px solid #444",
+                borderRadius: "10px",
+                textAlign: "left"
+            }}
+        >
+            <h2
+                style={{
+                    marginBottom: "15px"
+                }}
+            >
+                {task.title}
+            </h2>
 
             <p>
-                Subject: {task.subject}
+                <strong>Subject:</strong>{" "}
+                {task.subject}
             </p>
 
             <p>
-                Priority: {task.priority}
+                <strong>Priority:</strong>{" "}
+                {task.priority}
             </p>
 
             <p>
-                Status: {task.status}
+                <strong>Status:</strong>{" "}
+                {task.status}
             </p>
         </div>
     );

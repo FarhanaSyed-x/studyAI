@@ -1,9 +1,29 @@
 function Header() {
     return (
-        <header>
-            <h1>StudyAI</h1>
+        <header
+            style={{
+                textAlign: "center",
+                marginBottom: "30px",
+                padding: "20px"
+            }}
+        >
+            <h1
+                style={{
+                    marginBottom: "10px"
+                }}
+            >
+                StudyAI
+            </h1>
+
             <nav>
-                <a href="#">Dashboard</a>
+                <a
+                    href="#"
+                    style={{
+                        fontSize: "20px"
+                    }}
+                >
+                    Dashboard
+                </a>
             </nav>
         </header>
     );
