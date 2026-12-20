@@ -1,15 +1,10 @@
-const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const { randomUUID } = require("crypto");
 
-const {
-    findUserByEmail,
-    addUser
-} = require("../data/userStore");
+const User = require("../models/User");
 
 const generateToken = (id) => {
     return jwt.sign(
-        { sub: id },
+        { sub: id.toString() },
         process.env.JWT_SECRET,
         {
             algorithm: "HS256",
@@ -19,7 +14,7 @@ const generateToken = (id) => {
 };
 
 const publicUser = (user) => ({
-    id: user.id,
+    id: user._id,
     name: user.name,
     email: user.email
 });
@@ -34,34 +29,21 @@ const register = async (req, res, next) => {
             !name.trim() ||
             typeof email !== "string" ||
             !email.trim() ||
-            typeof password !== "string"
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Name, email and password are required"
-            });
-        }
-
-        const normalizedEmail = email.trim().toLowerCase();
-
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid email address"
-            });
-        }
-
-        if (
+            typeof password !== "string" ||
             password.length < 8 ||
             Buffer.byteLength(password, "utf8") > 72
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Password must be at least 8 characters and at most 72 UTF-8 bytes"
+                message: "Valid name, email and password are required"
             });
         }
 
-        const existingUser = findUserByEmail(normalizedEmail);
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        });
 
         if (existingUser) {
             return res.status(409).json({
@@ -70,21 +52,16 @@ const register = async (req, res, next) => {
             });
         }
 
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        const user = {
-            id: randomUUID(),
+        const user = await User.create({
             name: name.trim(),
             email: normalizedEmail,
-            password: hashedPassword
-        };
-
-        addUser(user);
+            password
+        });
 
         res.status(201).json({
             success: true,
             message: "Registration successful",
-            token: generateToken(user.id),
+            token: generateToken(user._id),
             user: publicUser(user)
         });
 
@@ -108,9 +85,9 @@ const login = async (req, res, next) => {
             });
         }
 
-        const user = findUserByEmail(
-            email.trim().toLowerCase()
-        );
+        const user = await User.findOne({
+            email: email.trim().toLowerCase()
+        }).select("+password");
 
         if (!user) {
             return res.status(401).json({
@@ -119,10 +96,7 @@ const login = async (req, res, next) => {
             });
         }
 
-        const isMatch = await bcrypt.compare(
-            password,
-            user.password
-        );
+        const isMatch = await user.comparePassword(password);
 
         if (!isMatch) {
             return res.status(401).json({
@@ -134,7 +108,7 @@ const login = async (req, res, next) => {
         res.status(200).json({
             success: true,
             message: "Login successful",
-            token: generateToken(user.id),
+            token: generateToken(user._id),
             user: publicUser(user)
         });
 
@@ -144,7 +118,7 @@ const login = async (req, res, next) => {
 };
 
 // GET CURRENT USER
-const getMe = (req, res) => {
+const getMe = async (req, res) => {
     res.status(200).json({
         success: true,
         user: publicUser(req.user)

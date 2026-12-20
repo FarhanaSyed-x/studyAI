@@ -1,10 +1,9 @@
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 
-const {
-    findUserById
-} = require("../data/userStore");
+const User = require("../models/User");
 
-const protect = (req, res, next) => {
+const protect = async (req, res, next) => {
     try {
         const authorization = req.headers.authorization;
 
@@ -35,14 +34,14 @@ const protect = (req, res, next) => {
             }
         );
 
-        if (typeof decoded.sub !== "string") {
+        if (!mongoose.isValidObjectId(decoded.sub)) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid token"
             });
         }
 
-        const user = findUserById(decoded.sub);
+        const user = await User.findById(decoded.sub);
 
         if (!user) {
             return res.status(401).json({
@@ -56,10 +55,15 @@ const protect = (req, res, next) => {
         next();
 
     } catch (error) {
-        return res.status(401).json({
-            success: false,
-            message: "Invalid or expired token"
-        });
+        if (error.name === "JsonWebTokenError" ||
+            error.name === "TokenExpiredError") {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid or expired token"
+            });
+        }
+
+        next(error);
     }
 };
 

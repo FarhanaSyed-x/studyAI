@@ -1,84 +1,92 @@
-const db = require("../data/database");
+const mongoose = require("mongoose");
 
-const getUserTasks = (userId) => {
-    return db.getAllTasks().filter(
-        task => task.userId === userId
-    );
-};
+const Task = require("../models/Task");
 
-const findOwnedTask = (id, userId) => {
-    return db.getTask(id);
-};
+const validId = (id) => mongoose.isValidObjectId(id);
 
-const getOwnedTask = (id, userId) => {
-    const task = findOwnedTask(id, userId);
-
-    return task && task.userId === userId
-        ? task
-        : undefined;
-};
-
-const parseTaskId = (value) => {
-    const id = Number(value);
-
-    return Number.isSafeInteger(id) && id > 0
-        ? id
-        : null;
-};
+const allowedFields = [
+    "title",
+    "subject",
+    "status",
+    "priority",
+    "dueDate"
+];
 
 // GET ALL TASKS
-const getAllTasks = (req, res, next) => {
+const getAllTasks = async (req, res, next) => {
     try {
         const {
             status,
             priority,
-            sortBy,
-            order = "asc"
+            sortBy = "createdAt",
+            order = "desc"
         } = req.query;
 
-        let tasks = getUserTasks(req.user.id);
+        const page = Number(req.query.page ?? 1);
+        const limit = Number(req.query.limit ?? 10);
+
+        if (
+            !Number.isSafeInteger(page) ||
+            !Number.isSafeInteger(limit) ||
+            page < 1 ||
+            limit < 1 ||
+            limit > 100
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Page must be positive and limit must be between 1 and 100"
+            });
+        }
+
+        const query = {
+            userId: req.user._id
+        };
 
         if (status) {
-            tasks = tasks.filter(
-                task => task.status === status
-            );
+            query.status = status;
         }
 
         if (priority) {
-            tasks = tasks.filter(
-                task => task.priority === priority
-            );
+            query.priority = priority;
         }
 
-        if (sortBy === "date" || sortBy === "dueDate") {
-            tasks = [...tasks].sort((a, b) => {
-                const aTime = a.dueDate
-                    ? new Date(a.dueDate).getTime()
-                    : Infinity;
+        const sortFields = {
+            date: "dueDate",
+            dueDate: "dueDate",
+            createdAt: "createdAt",
+            title: "title",
+            priority: "priority"
+        };
 
-                const bTime = b.dueDate
-                    ? new Date(b.dueDate).getTime()
-                    : Infinity;
+        const sortField = sortFields[sortBy];
 
-                const first = Number.isNaN(aTime)
-                    ? Infinity
-                    : aTime;
-
-                const second = Number.isNaN(bTime)
-                    ? Infinity
-                    : bTime;
-
-                return first - second;
+        if (!sortField || !["asc", "desc"].includes(order)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid sorting parameters"
             });
-
-            if (order === "desc") {
-                tasks.reverse();
-            }
         }
+
+        const skip = (page - 1) * limit;
+
+        const [tasks, totalTasks] = await Promise.all([
+            Task.find(query)
+                .sort({
+                    [sortField]: order === "asc" ? 1 : -1,
+                    _id: 1
+                })
+                .skip(skip)
+                .limit(limit),
+
+            Task.countDocuments(query)
+        ]);
 
         res.status(200).json({
             success: true,
             count: tasks.length,
+            totalTasks,
+            currentPage: page,
+            totalPages: Math.ceil(totalTasks / limit),
             data: tasks
         });
 
@@ -87,14 +95,20 @@ const getAllTasks = (req, res, next) => {
     }
 };
 
-// GET ONE TASK
-const getTaskById = (req, res, next) => {
+// GET TASK BY ID
+const getTaskById = async (req, res, next) => {
     try {
-        const id = parseTaskId(req.params.id);
+        if (!validId(req.params.id)) {
+            return res.status(404).json({
+                success: false,
+                message: "Task not found"
+            });
+        }
 
-        const task = id === null
-            ? undefined
-            : getOwnedTask(id, req.user.id);
+        const task = await Task.findOne({
+            _id: req.params.id,
+            userId: req.user._id
+        });
 
         if (!task) {
             return res.status(404).json({
@@ -114,39 +128,25 @@ const getTaskById = (req, res, next) => {
 };
 
 // CREATE TASK
-const createTask = (req, res, next) => {
+const createTask = async (req, res, next) => {
     try {
-        const {
-            title,
-            subject,
-            priority,
-            status,
-            dueDate
-        } = req.body;
+        const data = {};
 
-        const allTasks = db.getAllTasks();
+        allowedFields.forEach(field => {
+            if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+                data[field] = req.body[field];
+            }
+        });
 
-        const newId = Math.max(
-            0,
-            ...allTasks.map(task => Number(task.id) || 0)
-        ) + 1;
-
-        const task = {
-            id: newId,
-            userId: req.user.id,
-            title: title.trim(),
-            subject: subject.trim(),
-            priority: priority || "medium",
-            status: status || "pending",
-            dueDate: dueDate || null
-        };
-
-        const createdTask = db.addTask(task);
+        const task = await Task.create({
+            ...data,
+            userId: req.user._id
+        });
 
         res.status(201).json({
             success: true,
             message: "Task created successfully",
-            data: createdTask
+            data: task
         });
 
     } catch (error) {
@@ -155,13 +155,36 @@ const createTask = (req, res, next) => {
 };
 
 // UPDATE TASK
-const updateTask = (req, res, next) => {
+const updateTask = async (req, res, next) => {
     try {
-        const id = parseTaskId(req.params.id);
+        if (!validId(req.params.id)) {
+            return res.status(404).json({
+                success: false,
+                message: "Task not found"
+            });
+        }
 
-        const task = id === null
-            ? undefined
-            : getOwnedTask(id, req.user.id);
+        const updates = {};
+
+        allowedFields.forEach(field => {
+            if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+                updates[field] = req.body[field];
+            }
+        });
+
+        const task = await Task.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                userId: req.user._id
+            },
+            {
+                $set: updates
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
 
         if (!task) {
             return res.status(404).json({
@@ -170,41 +193,10 @@ const updateTask = (req, res, next) => {
             });
         }
 
-        const allowedFields = [
-            "title",
-            "subject",
-            "priority",
-            "status",
-            "dueDate"
-        ];
-
-        const updates = {};
-
-        allowedFields.forEach(field => {
-            if (
-                Object.prototype.hasOwnProperty.call(
-                    req.body,
-                    field
-                )
-            ) {
-                updates[field] = req.body[field];
-            }
-        });
-
-        if (updates.title) {
-            updates.title = updates.title.trim();
-        }
-
-        if (updates.subject) {
-            updates.subject = updates.subject.trim();
-        }
-
-        const updatedTask = db.updateTask(id, updates);
-
         res.status(200).json({
             success: true,
             message: "Task updated successfully",
-            data: updatedTask
+            data: task
         });
 
     } catch (error) {
@@ -213,13 +205,19 @@ const updateTask = (req, res, next) => {
 };
 
 // DELETE TASK
-const deleteTask = (req, res, next) => {
+const deleteTask = async (req, res, next) => {
     try {
-        const id = parseTaskId(req.params.id);
+        if (!validId(req.params.id)) {
+            return res.status(404).json({
+                success: false,
+                message: "Task not found"
+            });
+        }
 
-        const task = id === null
-            ? undefined
-            : getOwnedTask(id, req.user.id);
+        const task = await Task.findOneAndDelete({
+            _id: req.params.id,
+            userId: req.user._id
+        });
 
         if (!task) {
             return res.status(404).json({
@@ -227,8 +225,6 @@ const deleteTask = (req, res, next) => {
                 message: "Task not found"
             });
         }
-
-        db.deleteTask(id);
 
         res.status(200).json({
             success: true,
