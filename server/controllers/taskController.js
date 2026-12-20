@@ -1,24 +1,79 @@
 const db = require("../data/database");
 
-// GET /api/tasks
+const getUserTasks = (userId) => {
+    return db.getAllTasks().filter(
+        task => task.userId === userId
+    );
+};
+
+const findOwnedTask = (id, userId) => {
+    return db.getTask(id);
+};
+
+const getOwnedTask = (id, userId) => {
+    const task = findOwnedTask(id, userId);
+
+    return task && task.userId === userId
+        ? task
+        : undefined;
+};
+
+const parseTaskId = (value) => {
+    const id = Number(value);
+
+    return Number.isSafeInteger(id) && id > 0
+        ? id
+        : null;
+};
+
+// GET ALL TASKS
 const getAllTasks = (req, res, next) => {
     try {
-        const { status, priority, sortBy, order = "asc" } = req.query;
+        const {
+            status,
+            priority,
+            sortBy,
+            order = "asc"
+        } = req.query;
 
-        let tasks = db.getAllTasks({ status, priority });
+        let tasks = getUserTasks(req.user.id);
+
+        if (status) {
+            tasks = tasks.filter(
+                task => task.status === status
+            );
+        }
+
+        if (priority) {
+            tasks = tasks.filter(
+                task => task.priority === priority
+            );
+        }
 
         if (sortBy === "date" || sortBy === "dueDate") {
             tasks = [...tasks].sort((a, b) => {
-                const dateA = new Date(a.dueDate).getTime();
-                const dateB = new Date(b.dueDate).getTime();
+                const aTime = a.dueDate
+                    ? new Date(a.dueDate).getTime()
+                    : Infinity;
 
-                const aTime = Number.isNaN(dateA) ? Infinity : dateA;
-                const bTime = Number.isNaN(dateB) ? Infinity : dateB;
+                const bTime = b.dueDate
+                    ? new Date(b.dueDate).getTime()
+                    : Infinity;
 
-                return order === "desc"
-                    ? bTime - aTime
-                    : aTime - bTime;
+                const first = Number.isNaN(aTime)
+                    ? Infinity
+                    : aTime;
+
+                const second = Number.isNaN(bTime)
+                    ? Infinity
+                    : bTime;
+
+                return first - second;
             });
+
+            if (order === "desc") {
+                tasks.reverse();
+            }
         }
 
         res.status(200).json({
@@ -26,17 +81,20 @@ const getAllTasks = (req, res, next) => {
             count: tasks.length,
             data: tasks
         });
+
     } catch (error) {
         next(error);
     }
 };
 
-// GET /api/tasks/:id
+// GET ONE TASK
 const getTaskById = (req, res, next) => {
     try {
-        const id = Number(req.params.id);
+        const id = parseTaskId(req.params.id);
 
-        const task = db.getTask(id);
+        const task = id === null
+            ? undefined
+            : getOwnedTask(id, req.user.id);
 
         if (!task) {
             return res.status(404).json({
@@ -49,23 +107,33 @@ const getTaskById = (req, res, next) => {
             success: true,
             data: task
         });
+
     } catch (error) {
         next(error);
     }
 };
 
-// POST /api/tasks
+// CREATE TASK
 const createTask = (req, res, next) => {
     try {
-        const { title, subject, priority, status, dueDate } = req.body;
+        const {
+            title,
+            subject,
+            priority,
+            status,
+            dueDate
+        } = req.body;
 
-        const existingTasks = db.getAllTasks();
+        const allTasks = db.getAllTasks();
 
-        const newId =
-            Math.max(0, ...existingTasks.map(task => Number(task.id) || 0)) + 1;
+        const newId = Math.max(
+            0,
+            ...allTasks.map(task => Number(task.id) || 0)
+        ) + 1;
 
-        const newTask = {
+        const task = {
             id: newId,
+            userId: req.user.id,
             title: title.trim(),
             subject: subject.trim(),
             priority: priority || "medium",
@@ -73,24 +141,27 @@ const createTask = (req, res, next) => {
             dueDate: dueDate || null
         };
 
-        const createdTask = db.addTask(newTask);
+        const createdTask = db.addTask(task);
 
         res.status(201).json({
             success: true,
             message: "Task created successfully",
             data: createdTask
         });
+
     } catch (error) {
         next(error);
     }
 };
 
-// PUT /api/tasks/:id
+// UPDATE TASK
 const updateTask = (req, res, next) => {
     try {
-        const id = Number(req.params.id);
+        const id = parseTaskId(req.params.id);
 
-        const task = db.getTask(id);
+        const task = id === null
+            ? undefined
+            : getOwnedTask(id, req.user.id);
 
         if (!task) {
             return res.status(404).json({
@@ -110,13 +181,23 @@ const updateTask = (req, res, next) => {
         const updates = {};
 
         allowedFields.forEach(field => {
-            if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+            if (
+                Object.prototype.hasOwnProperty.call(
+                    req.body,
+                    field
+                )
+            ) {
                 updates[field] = req.body[field];
             }
         });
 
-        if (updates.title) updates.title = updates.title.trim();
-        if (updates.subject) updates.subject = updates.subject.trim();
+        if (updates.title) {
+            updates.title = updates.title.trim();
+        }
+
+        if (updates.subject) {
+            updates.subject = updates.subject.trim();
+        }
 
         const updatedTask = db.updateTask(id, updates);
 
@@ -125,17 +206,20 @@ const updateTask = (req, res, next) => {
             message: "Task updated successfully",
             data: updatedTask
         });
+
     } catch (error) {
         next(error);
     }
 };
 
-// DELETE /api/tasks/:id
+// DELETE TASK
 const deleteTask = (req, res, next) => {
     try {
-        const id = Number(req.params.id);
+        const id = parseTaskId(req.params.id);
 
-        const task = db.getTask(id);
+        const task = id === null
+            ? undefined
+            : getOwnedTask(id, req.user.id);
 
         if (!task) {
             return res.status(404).json({
@@ -150,6 +234,7 @@ const deleteTask = (req, res, next) => {
             success: true,
             message: "Task deleted successfully"
         });
+
     } catch (error) {
         next(error);
     }

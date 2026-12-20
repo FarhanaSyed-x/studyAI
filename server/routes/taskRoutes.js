@@ -12,19 +12,19 @@ const {
 
 const validateTask = require("../middleware/validateTask");
 
-// GET all tasks
+const protect = require("../middleware/auth");
+
+// Protect every task route
+router.use(protect);
+
 router.get("/", getAllTasks);
 
-// GET task by ID
 router.get("/:id", getTaskById);
 
-// CREATE task
 router.post("/", validateTask, createTask);
 
-// UPDATE task
 router.put("/:id", validateTask, updateTask);
 
-// DELETE task
 router.delete("/:id", deleteTask);
 
 module.exports = router;
